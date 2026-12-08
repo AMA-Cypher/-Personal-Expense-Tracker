@@ -1,0 +1,11 @@
+
+# Compiled Java files
+*.class
+out/
+
+# VS Code settings
+.vscode/
+
+# Temporary files
+*.tmp
+*.log

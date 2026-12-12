@@ -5,6 +5,8 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.BufferedReader;
 import java.io.FileReader;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 public class Main {
     static double totalIncome = 0;
@@ -73,9 +75,10 @@ public class Main {
                         System.out.println("Invalid description! Description cannot be empty.");
                         break;
                     }
-                    
+
+                    String indate = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
                     totalIncome += income;
-                    transactions.add("Income: Rs. " + income + " | " + description);
+                    transactions.add(indate + " | Income: Rs. " + income + " | " + description);
                     saveTransactions();
 
                     System.out.println("\nIncome Added Successfully!");
@@ -110,8 +113,10 @@ public class Main {
                         break;
                     }
 
+                    
+                    String exdate = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
                     totalExpense += expense;
-                    transactions.add("Expense: Rs. " + expense + " | " + expenseDescription);
+                    transactions.add(exdate + " | Expense: Rs. " + expense + " | " + expenseDescription);
                     saveTransactions();
 
                     System.out.println("\nExpense Added Successfully!");
@@ -128,9 +133,10 @@ public class Main {
                         for (int i = 0; i < transactions.size(); i++) {
                             String transaction = transactions.get(i);
 
-                            String typeAndAmount = transaction.split(" \\| ", 2)[0];
+                            String[] parts = transaction.split(" \\| ", 3);
+                            String typeAndAmount = parts[1];
 
-                            String transactionDescription = getTransactionDescription(transaction);
+                            String transactionDescription = parts[2];
 
                             String amountText = typeAndAmount.substring(typeAndAmount.indexOf("Rs. ") + 4);
 
@@ -138,8 +144,8 @@ public class Main {
 
                             String type = typeAndAmount.startsWith("Income:") ? "Income" : "Expense";
 
-                            System.out.println((i + 1) + ". " + type + ": Rs. "
-                                + formatCurrency(amount) + " | " + transactionDescription);
+                            System.out.println((i + 1) + ". " + parts[0] + " | " + type + ": Rs. "
+                                    + formatCurrency(amount) + " | " + transactionDescription);
                         }
                     }
 
@@ -166,9 +172,10 @@ public class Main {
                         for (int i = 0; i < transactions.size(); i++) {
                             String transaction = transactions.get(i);
 
-                            String typeAndAmount = transaction.split(" \\| ", 2)[0];
+                            String[] parts = transaction.split(" \\| ", 3);
+                            String typeAndAmount = parts[1];
 
-                            String transactionDescription = getTransactionDescription(transaction);
+                            String transactionDescription = parts[2];
 
                             String amountText = typeAndAmount.substring(
                                     typeAndAmount.indexOf("Rs. ") + 4);
@@ -177,7 +184,7 @@ public class Main {
 
                             String type = typeAndAmount.startsWith("Income:") ? "Income" : "Expense";
 
-                            System.out.println((i + 1) + ". " + type + ": Rs. "
+                            System.out.println((i + 1) + ". " + parts[0] + " | " + type + ": Rs. "
                                     + formatCurrency(amount) + " | " + transactionDescription);
                         }
 
@@ -197,14 +204,19 @@ public class Main {
 
                             String deletedTransaction = transactions.remove(deleteChoice - 1);
 
-                            if (deletedTransaction.startsWith("Income:")) {
-                                String amountText = deletedTransaction.split(" \\| ")[0]
-                                .replace("Income: Rs. ", "");
-                                totalIncome -= Double.parseDouble(amountText);
-                            } else if (deletedTransaction.startsWith("Expense:")) {
-                                String amountText = deletedTransaction.split(" \\| ")[0]
-                                .replace("Expense: Rs. ", "");
-                                totalExpense -= Double.parseDouble(amountText);
+                            String[] deletedParts = deletedTransaction.split(" \\| ", 3);
+
+                            String deletedTypeAndAmount = deletedParts[1];
+
+                            String amountText = deletedTypeAndAmount.substring(
+                                    deletedTypeAndAmount.indexOf("Rs. ") + 4);
+
+                            double deletedAmount = Double.parseDouble(amountText);
+
+                            if (deletedTypeAndAmount.startsWith("Income:")) {
+                                    totalIncome -= deletedAmount;
+                            } else if (deletedTypeAndAmount.startsWith("Expense:")) {
+                                    totalExpense -= deletedAmount;
                             }
 
                             saveTransactions();
@@ -234,9 +246,11 @@ public class Main {
                         if (transactions.get(i).toLowerCase().contains(searchText.toLowerCase())) {
                             String transaction = transactions.get(i);
 
-                            String typeAndAmount = transaction.split(" \\| ", 2)[0];
+                            String[] parts = transaction.split(" \\| ", 3);
 
-                            String transactionDescription = getTransactionDescription(transaction);
+                            String typeAndAmount = parts[1];
+
+                            String transactionDescription = parts[2];
 
                             String amountText = typeAndAmount.substring(
                                 typeAndAmount.indexOf("Rs. ") + 4);
@@ -245,8 +259,8 @@ public class Main {
 
                             String type = typeAndAmount.startsWith("Income:") ? "Income" : "Expense";
 
-                            System.out.println((i + 1) + ". " + type + ": Rs. "
-                                + formatCurrency(amount) + " | " + transactionDescription);
+                            System.out.println((i + 1) + ". " + parts[0] + " | " + type + ": Rs. "
+                                    + formatCurrency(amount) + " | " + transactionDescription);
 
                             found = true;
                         }
@@ -285,29 +299,54 @@ public class Main {
     }
 
     public static void loadTransactions() {
+        boolean migrated = false;
+
         try (BufferedReader reader = new BufferedReader(
-            new FileReader("transactions.txt"))) {
+                new FileReader("transactions.txt"))) {
 
             String transaction;
 
             while ((transaction = reader.readLine()) != null) {
+
+                String[] parts = transaction.split(" \\| ", 3);
+
+                // Handle old transactions without dates
+                if (parts.length == 2 &&
+                        (parts[0].startsWith("Income:") ||
+                        parts[0].startsWith("Expense:"))) {
+
+                    transaction = "Unknown | " + transaction;
+                    parts = transaction.split(" \\| ", 3);
+                    migrated = true;
+                }
+
+                if (parts.length != 3) {
+                    continue;
+                }
+
                 transactions.add(transaction);
 
-                String amountText = transaction.split(" \\| ")[0];
+                String typeAndAmount = parts[1];
 
-                if (transaction.startsWith("Income:")) {
-                    double amount = Double.parseDouble(
-                        amountText.replace("Income: Rs. ", ""));
+                String amountText = typeAndAmount.substring(
+                        typeAndAmount.indexOf("Rs. ") + 4);
+
+                double amount = Double.parseDouble(amountText);
+
+                if (typeAndAmount.startsWith("Income:")) {
                     totalIncome += amount;
 
-                } else if (transaction.startsWith("Expense:")) {
-                    double amount = Double.parseDouble(
-                        amountText.replace("Expense: Rs. ", ""));
+                } else if (typeAndAmount.startsWith("Expense:")) {
                     totalExpense += amount;
                 }
             }
 
             System.out.println("Transactions loaded successfully!");
+
+            // Save migrated transactions
+            if (migrated) {
+                saveTransactions();
+            }
 
         } catch (IOException e) {
             System.out.println("No previous transactions found.");
